@@ -166,23 +166,84 @@ Hospitals connect directly. There is no hub, and no node stores another node's r
 ## Chaos engineering
 
 <p align="center">
-  <img src="assets/design-chaos.png" alt="Design claims are cheap, so we injected real faults: seven acts" width="100%" />
+  <img src="assets/chaos-intro.gif" alt="Let's break it: the saga chaos demo, four hospitals each in its own container, linked only through a self-hosted relay, with seven acts" width="100%" />
 </p>
 
-Design claims are cheap, so we injected real faults. Pumba runs inside each hospital's container and causes netem packet loss and delay, container kills and pauses. Every act shows the network before, during and after the fault, then runs automated checks.
+<p align="center">
+  <b>Design claims are cheap, so we injected real faults.</b>
+  <br />
+  <sub>A real recording: four hospitals on one VPS, each in its own container, linked only through a self-hosted relay. Pumba injects the faults: netem packet loss and delay, container kills and pauses. Every act shows the network before, during and after the fault, then runs automated checks.</sub>
+</p>
 
-1. A hospital loses its internet
-2. The PD leader crashes
-3. PD loses its majority
-4. A slow, unreliable network (800 ms delay, 300 ms jitter)
-5. A database freezes
-6. A backup replica goes away
-7. A new hospital joins the running network
+<br />
 
 <p align="center">
-  <img src="assets/tour-chaos.gif" alt="Act 7: CHU Tlemcen is created on the VPS, admitted by PD as a learner, every hospital links to it, and the scorecard shows 31 of 31 checks passed" width="100%" />
+  <img src="assets/chaos-act1.gif" alt="Act 1: Oran's uplink is cut; the network map shows it offline while it keeps working inside the hospital" width="100%" />
+</p>
+
+<h4 align="center">Act 1 · A hospital loses its internet</h4>
+<p align="center"><sub>Oran's uplink is cut for 60 seconds (100% packet loss). Oran keeps working inside the hospital, Alger and Constantine see it go offline, and a message sent to Oran waits and arrives exactly once.</sub></p>
+
+<br />
+
+<p align="center">
+  <img src="assets/chaos-act2.gif" alt="Act 2: the PD leader is stopped, a new leader is elected and the consoles keep working" width="100%" />
+</p>
+
+<h4 align="center">Act 2 · The PD leader crashes</h4>
+<p align="center"><sub>The PD leader's process is stopped. The two others elect a new leader within seconds, and the crashed PD comes back as a follower and catches up. Consoles are not affected.</sub></p>
+
+<br />
+
+<p align="center">
+  <img src="assets/chaos-act3.gif" alt="Act 3: two of three PD voters stop; hospitals keep exchanging messages from their cached member list" width="100%" />
+</p>
+
+<h4 align="center">Act 3 · PD loses its majority</h4>
+<p align="center"><sub>Two of the three PD voters stop. PD cannot decide anything any more, but hospitals never block on it: they keep exchanging messages from their cached member list, and PD heals when the voters return.</sub></p>
+
+<br />
+
+<p align="center">
+  <img src="assets/chaos-act4.gif" alt="Act 4: Alger's and Oran's links get 800 ms of delay and 300 ms of jitter; everything keeps working" width="100%" />
+</p>
+
+<h4 align="center">Act 4 · A slow, unreliable network</h4>
+<p align="center"><sub>Alger's and Oran's links get 800 ms of delay and 300 ms of jitter. Everything gets slower, nothing breaks, and PD keeps its leader.</sub></p>
+
+<br />
+
+<p align="center">
+  <img src="assets/chaos-act5.gif" alt="Act 5: Constantine's PostgreSQL is frozen; the other hospitals are unaffected" width="100%" />
+</p>
+
+<h4 align="center">Act 5 · A database freezes</h4>
+<p align="center"><sub>Constantine's PostgreSQL is frozen for 45 seconds. Its console errors while frozen, the other hospitals are unaffected, and its outbox drains and WAL archiving resumes when it thaws.</sub></p>
+
+<br />
+
+<p align="center">
+  <img src="assets/chaos-act6.gif" alt="Act 6: one of Alger's backup replicas stops; Alger queues for it and it catches up on return" width="100%" />
+</p>
+
+<h4 align="center">Act 6 · A backup replica goes away</h4>
+<p align="center"><sub>One of Alger's backup replicas is stopped. Alger keeps archiving and queues for the missing replica, which catches up in order when it returns. The replica's files are encrypted, so it cannot read Alger's data.</sub></p>
+
+<br />
+
+<p align="center">
+  <img src="assets/chaos-act7.gif" alt="Act 7: CHU Tlemcen is created on the VPS, admitted by PD as a learner, and every hospital links to it" width="100%" />
+</p>
+
+<h4 align="center">Act 7 · A new hospital joins the network</h4>
+<p align="center"><sub>Tlemcen is created on the VPS, signed on the admin's laptop (the root key never leaves it), then started. PD admits it as a learner, every hospital links to it, and its backups are placed on two peers.</sub></p>
+
+<br />
+
+<p align="center">
+  <img src="assets/chaos-scorecard.png" alt="Scorecard: all seven acts passed, 31 of 31 checks" width="100%" />
   <br />
-  <sub><b>Act 7, a new hospital joins the network</b> · created on the VPS, signed on the admin's laptop, admitted as a learner. <b>31 of 31 checks passed.</b></sub>
+  <sub><b>31 of 31 checks passed</b> · faults injected with Pumba on 4 hospitals behind a self-hosted ngrok relay</sub>
 </p>
 
 ```bash
@@ -190,6 +251,7 @@ deploy/chaos/demo.sh            # the narrated 7-act demo (Enter between steps),
 make test-chaos                 # mesh tests against the local stack
 make partition H=a / heal H=a   # cut a hospital off by hand, then reconnect it
 ```
+
 
 ## Run it
 
