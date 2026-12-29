@@ -1,13 +1,26 @@
 <p align="center">
-  <img src="assets/logo.svg" width="76" alt="" />
+  <img src="assets/banner.gif" alt="saga: the four tiles of the logo assemble, the wordmark slides in, then the tagline: a distributed, local-first hospital network" width="100%" />
 </p>
 
-<h1 align="center">saga</h1>
+<p align="center">
+  <img src="https://img.shields.io/badge/local--first-00D084?style=flat-square" alt="local-first" />
+  <img src="https://img.shields.io/badge/no%20central%20server-00D084?style=flat-square" alt="no central server" />
+  <img src="https://img.shields.io/badge/mTLS-everywhere-16181F?style=flat-square&labelColor=00D084" alt="mTLS everywhere" />
+  <img src="https://img.shields.io/badge/chaos%20checks-31%2F31-16181F?style=flat-square&labelColor=00D084" alt="chaos checks: 31 of 31 passed" />
+  <br />
+  <img src="https://img.shields.io/badge/Go-16181F?style=flat-square&logo=go&logoColor=00ADD8" alt="Go" />
+  <img src="https://img.shields.io/badge/NATS%20JetStream-16181F?style=flat-square&logo=natsdotio&logoColor=27AAE1" alt="NATS JetStream" />
+  <img src="https://img.shields.io/badge/PostgreSQL-16181F?style=flat-square&logo=postgresql&logoColor=4169E1" alt="PostgreSQL" />
+  <img src="https://img.shields.io/badge/etcd%2Fraft-16181F?style=flat-square&logo=etcd&logoColor=419EDA" alt="etcd/raft" />
+  <img src="https://img.shields.io/badge/gRPC-16181F?style=flat-square&logo=grpc&logoColor=4285F4" alt="gRPC" />
+  <img src="https://img.shields.io/badge/React-16181F?style=flat-square&logo=react&logoColor=61DAFB" alt="React" />
+  <img src="https://img.shields.io/badge/Incus-16181F?style=flat-square&logo=linuxcontainers&logoColor=F47C20" alt="Incus" />
+</p>
 
 <p align="center">
-  <b>A distributed, local-first hospital network.</b> No center, no single point of failure.
+  <b>No center, no single point of failure.</b> Every hospital runs on its own and keeps working offline.
   <br />
-  <a href="#chaos-engineering"><b>Watch it survive the chaos →</b></a>
+  <a href="#system-design"><b>System design</b></a> · <a href="#chaos-engineering"><b>Chaos demo</b></a> · <a href="#run-it"><b>Run it</b></a>
 </p>
 
 <br />
@@ -21,14 +34,6 @@
 What happens to a hospital when the internet goes down? In most systems, it stops. In saga, every hospital runs its own complete node: it keeps treating patients offline and syncs with the other hospitals over mutual TLS when the links come back. Hospitals talk to each other directly. No node stores another node's records.
 
 ## Take the tour
-
-<p align="center">
-  <img src="assets/tour-intro.gif" alt="The saga mark assembles from four tiles, then the question: what happens to a hospital when the internet goes down?" width="100%" />
-  <br />
-  <sub><b>The idea</b> · local-first, distributed, no central server, no single point of failure</sub>
-</p>
-
-<br />
 
 <p align="center">
   <img src="assets/tour-app.gif" alt="The app: the network map of four hospitals, the patients list, workflows between hospitals and the backups and recovery panel" width="100%" />
@@ -48,59 +53,102 @@ What happens to a hospital when the internet goes down? In most systems, it stop
 
 ## System design
 
-<p align="center">
-  <img src="assets/tour-design.gif" alt="The system design building up: one hospital node, mutual TLS between nodes, a new hospital joining, then the full network with no center" width="100%" />
-  <br />
-  <sub><b>From one node to the network</b> · one hospital, mutual TLS, a new member joining, many hospitals with no center</sub>
-</p>
-
 ### One hospital, one complete node
 
 <p align="center">
-  <img src="assets/design-node.png" alt="One hospital node: web app, Go node, NATS JetStream, backup agent, PostgreSQL and PD with Raft, all behind the node's own intermediate CA" width="100%" />
+  <img src="assets/design-node.gif" alt="One hospital node assembling: web app, Go node, NATS JetStream, backup agent, PostgreSQL and PD with Raft, all behind the node's own intermediate CA" width="100%" />
 </p>
 
-Each hospital runs on its own LAN and works offline:
+Each hospital runs the whole stack on its own LAN and works offline:
 
-| Piece | Does |
-| --- | --- |
-| **Web app** | React, Vite, TanStack Router and Query. Talks to its own node over HTTP. |
-| **Node** (Go) | HTTP API, outbox relay, NATS consumers, gRPC, mTLS. |
-| **PostgreSQL** | The source of truth. A business change and its event are written in one transaction. |
-| **NATS JetStream** | This hospital's `OUT_<node>` stream of targeted events. |
-| **PD** | The Placement Driver, on etcd/raft. It holds network metadata only, never patient data. |
-| **Backup agent** | WAL archiving, `age` encryption, ECDSA signatures, sent over gRPC. |
-| **PKI** | The node's intermediate CA issues the gRPC, NATS, PD and backup certificates. Everything uses TLS 1.3 with mutual auth. |
+| | Piece | Does |
+| :---: | --- | --- |
+| 🖥️ | **Web app** | React, Vite, TanStack Router and Query. Talks to its own node over HTTP. |
+| ⚙️ | **Node** (Go) | HTTP API, outbox relay, NATS consumers, gRPC, mTLS. |
+| 🐘 | **PostgreSQL** | The source of truth. A business change and its event are written in one transaction. |
+| 📨 | **NATS JetStream** | This hospital's `OUT_<node>` stream of targeted events. |
+| 🧠 | **PD** | The Placement Driver, on etcd/raft. It holds network metadata only, never patient data. |
+| 💾 | **Backup agent** | WAL archiving, `age` encryption, ECDSA signatures, sent over gRPC. |
+| 🔐 | **PKI** | The node's own intermediate CA issues every service certificate. TLS 1.3 with mutual auth everywhere. |
 
 ### The whole network
 
-<table>
-  <tr>
-    <td width="50%"><img src="assets/design-mtls.png" alt="Mutual TLS handshake between hospitals" /><br /><sub><b>Before any byte, both sides prove who they are.</b> Each side sends its chain and verifies the other's up to the offline root. The intermediate must not be revoked.</sub></td>
-    <td width="50%"><img src="assets/design-join.png" alt="A new hospital joining through any member" /><br /><sub><b>A new hospital joins through any member.</b> The Raft members agree, and the newcomer starts as a learner.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="assets/design-outbox.png" alt="Outbox, relay, NATS stream and inbox" /><br /><sub><b>Sent once, applied once, even through an outage.</b> Outbox, then relay, then <code>OUT_NODE-A</code>, then the peer's inbox. Duplicates are dropped by event id. Poison messages go to dead letters.</sub></td>
-    <td><img src="assets/design-pd.png" alt="PD Raft cluster with voters and learners" /><br /><sub><b>Who is in the network? Raft decides.</b> Modeled on TiDB's Placement Driver: 3 or 5 voters, everyone else a learner. Without a majority, PD rejects writes, but every hospital keeps running on its cached member list.</sub></td>
-  </tr>
-  <tr>
-    <td><img src="assets/design-pki.png" alt="Offline root CA, per-hospital intermediate CA, short-lived service certificates" /><br /><sub><b>A stolen hospital can only impersonate itself.</b> An offline root signs one name-constrained intermediate per hospital. Service certificates last 30 days, and one intermediate can be revoked without affecting the others.</sub></td>
-    <td><img src="assets/design-backups.png" alt="Backups captured, sealed, placed on two peers and confirmed by quorum" /><br /><sub><b>Backups on your neighbours, that your neighbours can't read.</b> Capture, seal, place, quorum. Rendezvous hashing picks two peers in different cities when possible.</sub></td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="assets/design-workflows.png" alt="Workflows inside one hospital, across the network, and both" /><br /><sub><b>Hospitals work together through workflows.</b> Define a workflow, publish it to peers, launch it with a deadline, then accept or fulfil it. Every run leaves a log and receipts. Requests go to the nearest hospitals first, and nobody waits forever.</sub></td>
-  </tr>
-</table>
+Hospitals connect directly. There is no hub, and no node stores another node's records.
 
-Deeper reading: [architecture](docs/architecture.md) · [NATS](docs/nats-architecture.md) · [events](docs/events.md) · [PKI and mTLS](docs/pki-and-mtls.md) · [service discovery](docs/service-discovery.md) · [backups](docs/backups.md) · [recovery](docs/recovery.md) · [federated learning](docs/federated-learning.md) · [ADRs](docs/adr)
+<p align="center">
+  <img src="assets/design-mtls.gif" alt="Three hospitals linking up; a mutual TLS handshake checklist completes before they start talking" width="100%" />
+</p>
+
+<h4 align="center">01 · Before any byte, both sides prove who they are</h4>
+<p align="center"><sub>Both sides send their certificate chain and check the other's up to the offline root, then TLS 1.3 starts.</sub></p>
+
+<br />
+
+<p align="center">
+  <img src="assets/design-join.gif" alt="A fourth hospital joins through any member; the Raft members agree and the network becomes a mesh with no center" width="100%" />
+</p>
+
+<h4 align="center">02 · A new hospital joins through any member</h4>
+<p align="center"><sub>The Raft members agree, the newcomer starts as a learner, and every hospital links to it. Many hospitals, one network, no center.</sub></p>
+
+<br />
+
+<p align="center">
+  <img src="assets/design-outbox.gif" alt="An event moves from the outbox through the relay and the OUT_NODE-A stream into the peer's inbox" width="100%" />
+</p>
+
+<h4 align="center">03 · Sent once, applied once, even through an outage</h4>
+<p align="center"><sub>Outbox → relay → <code>OUT_NODE-A</code> → the peer's inbox. If Oran is offline, the event waits in Alger's stream. Duplicates are dropped by event id.</sub></p>
+
+<br />
+
+<p align="center">
+  <img src="assets/design-pd.gif" alt="The PD Raft cluster: one leader, two voters and learners, with what it stores and what happens when the majority is lost" width="100%" />
+</p>
+
+<h4 align="center">04 · Who is in the network? Raft decides</h4>
+<p align="center"><sub>Modeled on TiDB's Placement Driver. Without a majority PD rejects writes, but every hospital keeps running on its cached member list.</sub></p>
+
+<br />
+
+<p align="center">
+  <img src="assets/design-pki.gif" alt="The chain of trust: an offline root CA, one intermediate CA per hospital, short-lived service certificates" width="100%" />
+</p>
+
+<h4 align="center">05 · A stolen hospital can only impersonate itself</h4>
+<p align="center"><sub>An offline root signs one name-constrained intermediate per hospital. Service certificates last 30 days, and one hospital can be revoked without touching the rest.</sub></p>
+
+<br />
+
+<p align="center">
+  <img src="assets/design-backups.gif" alt="Backups are captured, sealed, placed on two peers and confirmed by a quorum" width="100%" />
+</p>
+
+<h4 align="center">06 · Backups on your neighbours, that your neighbours can't read</h4>
+<p align="center"><sub>Capture → seal → place → quorum. Each backup goes to two peers, in different cities when possible. A hospital that burns down is rebuilt from them.</sub></p>
+
+<br />
+
+<p align="center">
+  <img src="assets/design-workflows.gif" alt="Workflows inside one hospital, across the network, or both, with steps and deadlines" width="100%" />
+</p>
+
+<h4 align="center">07 · Hospitals work together through workflows</h4>
+<p align="center"><sub>Define → publish to peers → launch with a deadline → accept or fulfil → log and receipts. The nearest hospitals are asked first, and nobody waits forever.</sub></p>
+
+<br />
+
+<p align="center">
+  <sub>Deeper reading: <a href="docs/architecture.md">architecture</a> · <a href="docs/nats-architecture.md">NATS</a> · <a href="docs/events.md">events</a> · <a href="docs/pki-and-mtls.md">PKI and mTLS</a> · <a href="docs/service-discovery.md">service discovery</a> · <a href="docs/backups.md">backups</a> · <a href="docs/recovery.md">recovery</a> · <a href="docs/federated-learning.md">federated learning</a> · <a href="docs/adr">ADRs</a></sub>
+</p>
 
 ### Infrastructure
 
 <p align="center">
-  <img src="assets/design-vps.png" alt="Four hospitals on one VPS, each in its own Incus container and bridge, linked only through a self-hosted ngrok relay" width="100%" />
-  <br />
-  <sub><b>Four hospitals on one VPS, isolated like four cities</b> · Incus system containers, one bridge each, nftables between them, one self-hosted relay</sub>
+  <img src="assets/design-vps.gif" alt="Four hospitals on one VPS, each in its own Incus container and bridge, linked only through a self-hosted ngrok relay" width="100%" />
 </p>
+
+<h4 align="center">Four hospitals on one VPS, isolated like four cities</h4>
 
 - **Each hospital** is a Docker Compose stack (postgres, migrate, nats, pd, node, backup, web) inside its own Incus system container on its own bridge. nftables blocks all direct traffic between bridges.
 - **The relay** is a self-hosted ngrok in its own container. Each hospital dials out through its own uplink tunnel. The relay only forwards bytes, so mTLS stays end to end.
@@ -108,10 +156,12 @@ Deeper reading: [architecture](docs/architecture.md) · [NATS](docs/nats-archite
 - **GitHub Actions** builds the images, pushes them to GHCR and rolls them out one hospital at a time. Each hospital must be healthy before the next starts.
 
 <p align="center">
-  <img src="assets/design-operations.png" alt="What runs itself and what still works when the network, PD majority, relay or offline root is gone" width="100%" />
-  <br />
-  <sub><b>Nobody reconfigures it when the network changes</b> · membership, leases, links, NATS permissions and backup placement all follow PD</sub>
+  <img src="assets/design-operations.gif" alt="What runs itself, and what still works when the network, the PD majority, the relay or the offline root is gone" width="100%" />
 </p>
+
+<h4 align="center">Nobody reconfigures it when the network changes</h4>
+<p align="center"><sub>Membership, leases, links, NATS permissions and backup placement all follow PD. New certificates are hot-reloaded without a restart.</sub></p>
+
 
 ## Chaos engineering
 
